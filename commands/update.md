@@ -4,8 +4,8 @@ description: Prepare for EAS Update (OTA) - validates channels, config, and ensu
 argument-hint: "[channel] [--message \"...\"]"
 model: sonnet
 skills:
-  - expo-eas
-  - expo-config
+  - building-with-eas
+  - configuring-expo
 ---
 
 # EAS Update Preparation

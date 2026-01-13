@@ -3,8 +3,8 @@ name: init
 description: Interactive wizard for setting up a new Expo project with EAS, environments, and best practices
 model: sonnet
 skills:
-  - expo-config
-  - expo-eas
+  - configuring-expo
+  - building-with-eas
 ---
 
 # Expo Project Initialisation Wizard

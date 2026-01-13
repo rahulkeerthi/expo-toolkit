@@ -1,15 +1,27 @@
-# Google Play Console Submission
+---
+name: submitting-android
+description: Google Play Console submission requirements, testing tracks, and policy reference. Use when preparing Android apps for Play Store, understanding review timelines, or configuring in-app products.
+---
 
-This skill provides expert knowledge on submitting Android apps to the Google Play Store via Play Console.
+# Google Play Console Submission Reference
 
-## When to Use
+## Plugin Tools
 
-- Preparing an app for Google Play submission
-- Understanding testing tracks (internal, closed, open, production)
-- First-time submission requirements (manual AAB upload)
-- Configuring in-app products and subscriptions in Play Console
-- Navigating Play Console policies and content requirements
-- Understanding review timelines and requirements
+Validate your store assets before submission:
+
+```bash
+# Check Android assets (icon, feature graphic, screenshots)
+cd /path/to/expo-toolkit && npm run validate-assets -- --android
+
+# Or directly
+node tools/validate-store-assets.js --android
+node tools/validate-store-assets.js --android --json
+```
+
+This validates:
+- App icon (512x512 minimum)
+- Feature graphic (1024x500)
+- Screenshot dimensions and count (minimum 2)
 
 ## Testing Tracks Overview
 
@@ -303,17 +315,6 @@ Open testing:      .../tracks/open-testing
 Production:        .../production
 ```
 
-## Best Practices
-
-1. **Start with internal testing** - No review delay, instant distribution
-2. **Complete store listing early** - Can take time to prepare assets
-3. **Be accurate in data safety** - Google verifies claims
-4. **Plan for 14-day testing** - If personal account, factor this in
-5. **Use staged rollouts** - Catch issues before full release
-6. **Monitor Android vitals** - Crash rates affect visibility
-7. **Respond to reviews** - Especially negative ones
-8. **Keep keys secure** - Use Play App Signing if possible
-
 ## EAS Integration
 
 ### First Release Workflow
@@ -358,3 +359,14 @@ eas build --platform android --profile production --auto-submit
   }
 }
 ```
+
+## Best Practices
+
+1. **Start with internal testing** - No review delay, instant distribution
+2. **Complete store listing early** - Can take time to prepare assets
+3. **Be accurate in data safety** - Google verifies claims
+4. **Plan for 14-day testing** - If personal account, factor this in
+5. **Use staged rollouts** - Catch issues before full release
+6. **Monitor Android vitals** - Crash rates affect visibility
+7. **Respond to reviews** - Especially negative ones
+8. **Keep keys secure** - Use Play App Signing if possible

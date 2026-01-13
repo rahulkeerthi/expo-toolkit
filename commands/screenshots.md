@@ -4,7 +4,7 @@ description: Generate app store screenshots using Fastlane automation
 argument-hint: "[ios|android|both]"
 model: sonnet
 skills:
-  - fastlane
+  - automating-screenshots
 ---
 
 # App Store Screenshot Generation

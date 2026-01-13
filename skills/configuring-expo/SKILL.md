@@ -1,15 +1,9 @@
-# Expo Configuration
+---
+name: configuring-expo
+description: Expo app.config.js patterns, environment variables, and project configuration. Use when setting up dynamic config, environment-specific bundle IDs, or troubleshooting Expo project issues.
+---
 
-This skill provides expert knowledge on Expo project configuration, environment management, and the `expo` CLI.
-
-## When to Use
-
-- Configuring `app.config.js` (dynamic configuration)
-- Setting up environment-specific bundle IDs (dev, preview, production)
-- Running `expo doctor` for project health checks
-- Managing environment variables and build-time configuration
-- Understanding Expo SDK versions and upgrades
-- Configuring app metadata (name, icon, splash, etc.)
+# Expo Configuration Reference
 
 ## app.config.js vs app.json
 
@@ -214,39 +208,6 @@ Install `expo-env`:
 npx expo install expo-env
 ```
 
-## Expo Doctor
-
-Run diagnostics to check project health:
-
-```bash
-npx expo doctor
-```
-
-### Common Issues Detected
-
-| Issue | Solution |
-|-------|----------|
-| SDK version mismatch | Update packages: `npx expo install --fix` |
-| Deprecated packages | Migrate to recommended alternatives |
-| Invalid config | Fix `app.config.js` / `app.json` |
-| Missing peer dependencies | Install missing packages |
-| Native module issues | Run `npx expo prebuild --clean` |
-
-### Fixing Common Problems
-
-```bash
-# Fix package version mismatches
-npx expo install --fix
-
-# Clear caches and reinstall
-rm -rf node_modules
-rm -rf .expo
-npm install
-
-# Regenerate native projects (if using prebuild)
-npx expo prebuild --clean
-```
-
 ## Complete app.config.js Template
 
 ```javascript
@@ -380,7 +341,9 @@ export default {
 | `android.adaptiveIcon.foregroundImage` | 1024x1024 | PNG |
 | `web.favicon` | 48x48 | PNG |
 
-### Permissions (iOS)
+## Permissions
+
+### iOS Permissions (infoPlist)
 
 Add to `ios.infoPlist`:
 
@@ -394,7 +357,7 @@ infoPlist: {
 }
 ```
 
-### Permissions (Android)
+### Android Permissions
 
 Add to `android.permissions`:
 
@@ -464,16 +427,38 @@ export default {
 | `fingerprint` | Same native code fingerprint |
 | `"1.0.0"` | Explicit version string |
 
-## Best Practices
+## Expo Doctor
 
-1. **Use app.config.js** - Dynamic config enables environment variants
-2. **Separate bundle IDs** - Run dev/preview/production side-by-side
-3. **Use APP_VARIANT pattern** - Clean separation of environments
-4. **Never commit secrets** - Use EAS Secrets for sensitive data
-5. **Run expo doctor regularly** - Catch issues early
-6. **Keep SDK updated** - Security and compatibility
-7. **Document permissions** - Explain why each permission is needed
-8. **Use config plugins** - For native customisation beyond defaults
+Run diagnostics to check project health:
+
+```bash
+npx expo doctor
+```
+
+### Common Issues Detected
+
+| Issue | Solution |
+|-------|----------|
+| SDK version mismatch | Update packages: `npx expo install --fix` |
+| Deprecated packages | Migrate to recommended alternatives |
+| Invalid config | Fix `app.config.js` / `app.json` |
+| Missing peer dependencies | Install missing packages |
+| Native module issues | Run `npx expo prebuild --clean` |
+
+### Fixing Common Problems
+
+```bash
+# Fix package version mismatches
+npx expo install --fix
+
+# Clear caches and reinstall
+rm -rf node_modules
+rm -rf .expo
+npm install
+
+# Regenerate native projects (if using prebuild)
+npx expo prebuild --clean
+```
 
 ## Troubleshooting
 
@@ -500,6 +485,17 @@ If you get "app already installed" errors when switching environments:
 - Ensure each variant has a unique bundle ID
 - Uninstall the old app before installing new variant
 - Check `APP_VARIANT` is set correctly in build profile
+
+## Best Practices
+
+1. **Use app.config.js** - Dynamic config enables environment variants
+2. **Separate bundle IDs** - Run dev/preview/production side-by-side
+3. **Use APP_VARIANT pattern** - Clean separation of environments
+4. **Never commit secrets** - Use EAS Secrets for sensitive data
+5. **Run expo doctor regularly** - Catch issues early
+6. **Keep SDK updated** - Security and compatibility
+7. **Document permissions** - Explain why each permission is needed
+8. **Use config plugins** - For native customisation beyond defaults
 
 ## CLI Quick Reference
 

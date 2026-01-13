@@ -1,15 +1,30 @@
-# RevenueCat Integration
+---
+name: integrating-revenuecat
+description: RevenueCat SDK setup, offerings, entitlements, and purchase flows for React Native Expo. Use when implementing in-app purchases, subscriptions, or paywalls.
+---
 
-This skill provides expert knowledge on integrating RevenueCat for in-app purchases and subscriptions in React Native Expo apps.
+# RevenueCat Integration Reference
 
-## When to Use
+## Plugin Tools
 
-- Setting up RevenueCat SDK in an Expo project
-- Configuring products, offerings, and entitlements
-- Implementing paywalls (RevenueCat Paywalls or custom)
-- Cross-referencing RevenueCat with App Store Connect / Play Console products
-- Troubleshooting purchase flows and subscription issues
-- Understanding RevenueCat dashboard and analytics
+Extract product IDs and entitlements from your codebase:
+
+```bash
+# Scan codebase for RevenueCat identifiers
+cd /path/to/expo-toolkit && npm run extract-product-ids
+
+# Or specify directory
+node tools/extract-product-ids.js /path/to/your/app
+node tools/extract-product-ids.js /path/to/your/app --json
+```
+
+This extracts:
+- Product IDs (e.g., `com.yourapp.premium.monthly`)
+- Entitlement names (e.g., `premium`)
+- Offering identifiers
+- Package types (`$rc_monthly`, `$rc_annual`, etc.)
+
+Use the output to cross-reference with RevenueCat Dashboard.
 
 ## RevenueCat Concepts
 
@@ -260,7 +275,7 @@ export async function purchasePackage(pkg: PurchasesPackage): Promise<boolean> {
 
 ```typescript
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import Purchases, { PurchasesOffering, PurchasesPackage } from 'react-native-purchases';
 
 export function Paywall({ onPurchase }: { onPurchase: () => void }) {
@@ -298,26 +313,62 @@ export function Paywall({ onPurchase }: { onPurchase: () => void }) {
     }
   };
 
+  const handleRestore = async () => {
+    setPurchasing(true);
+    try {
+      const customerInfo = await Purchases.restorePurchases();
+      if (customerInfo.entitlements.active['premium']) {
+        onPurchase();
+      }
+    } catch (error) {
+      console.error('Restore error:', error);
+    } finally {
+      setPurchasing(false);
+    }
+  };
+
   if (loading) {
-    return <ActivityIndicator />;
+    return <ActivityIndicator size="large" />;
   }
 
   return (
-    <View>
-      <Text>Upgrade to Premium</Text>
+    <View style={styles.container}>
+      <Text style={styles.title}>Upgrade to Premium</Text>
+
       {offering?.availablePackages.map(pkg => (
         <TouchableOpacity
           key={pkg.identifier}
+          style={styles.package}
           onPress={() => handlePurchase(pkg)}
           disabled={purchasing}
         >
-          <Text>{pkg.product.title}</Text>
-          <Text>{pkg.product.priceString}</Text>
+          <Text style={styles.packageTitle}>{pkg.product.title}</Text>
+          <Text style={styles.packagePrice}>{pkg.product.priceString}</Text>
+          <Text style={styles.packageDescription}>{pkg.product.description}</Text>
         </TouchableOpacity>
       ))}
+
+      <TouchableOpacity
+        style={styles.restoreButton}
+        onPress={handleRestore}
+        disabled={purchasing}
+      >
+        <Text style={styles.restoreText}>Restore Purchases</Text>
+      </TouchableOpacity>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: { flex: 1, padding: 20 },
+  title: { fontSize: 24, fontWeight: 'bold', marginBottom: 20 },
+  package: { padding: 16, borderWidth: 1, borderRadius: 8, marginBottom: 12 },
+  packageTitle: { fontSize: 18, fontWeight: '600' },
+  packagePrice: { fontSize: 16, color: '#007AFF', marginTop: 4 },
+  packageDescription: { fontSize: 14, color: '#666', marginTop: 4 },
+  restoreButton: { marginTop: 20, padding: 12 },
+  restoreText: { textAlign: 'center', color: '#007AFF' },
+});
 ```
 
 ## Restore Purchases

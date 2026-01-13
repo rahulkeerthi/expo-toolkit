@@ -4,8 +4,8 @@ description: Pre-submission checklist for Google Play Console - catches common r
 argument-hint: "[package_name or play_console_url]"
 model: haiku
 skills:
-  - android-submission
-  - revenuecat
+  - submitting-android
+  - integrating-revenuecat
 ---
 
 # Google Play Console Pre-flight Check
@@ -266,10 +266,21 @@ Navigate to: Monetize → Products → In-app products / Subscriptions
 - [ ] Prices configured for target countries
 - [ ] Product names and descriptions appropriate
 
-**Subscription-Specific:**
-- [ ] Grace period configured appropriately
-- [ ] Base plans defined
-- [ ] Offers configured (if applicable)
+**Subscription Base Plans:**
+- [ ] At least one base plan per subscription (e.g., monthly, annual)
+- [ ] Base plan IDs noted for RC cross-reference
+- [ ] Auto-renewing vs prepaid correctly configured
+
+**Offers on Base Plans:**
+- [ ] Free trials configured (if applicable)
+- [ ] Introductory prices configured (if applicable)
+- [ ] Offer eligibility set correctly (new customers only, etc.)
+- [ ] Offer IDs noted for RC cross-reference
+
+**Grace Period & Recovery:**
+- [ ] Grace period configured (recommended: 7-14 days)
+- [ ] Account hold enabled (gives users time to fix payment)
+- [ ] Resubscribe option enabled
 
 ### 11. RevenueCat Cross-Check (If Freemium)
 
@@ -285,11 +296,95 @@ const products = mcp__revenuecat__mcp_RC_list_products({ project_id: "proj..." }
 - [ ] Current offering is set
 - [ ] Entitlements mapped to products
 
+**Offers & Introductory Pricing (CRITICAL):**
+
+Play Console uses Base Plans with Offers. Verify ALL match RC:
+
+| Play Console Offer Type | Description | RC Field |
+|------------------------|-------------|----------|
+| Free trial | X days/weeks free before billing | `introPrice.price = 0` |
+| Single payment | Discounted first period | `introPrice` with reduced price |
+| Discounted recurring | X periods at reduced price | `introPrice` with periods |
+
+**Checklist:**
+- [ ] If Play Console has ANY offer → RC product shows matching `introPrice`
+- [ ] Offer type matches (free trial vs discounted)
+- [ ] Duration matches exactly (e.g., 7 days, 3 months)
+- [ ] Discounted price matches (for paid intro offers)
+- [ ] Number of discounted periods matches
+
+**How to check:**
+- Play Console: Monetize → Subscriptions → [Product] → Base plans → Offers
+- RC: Products → [Product] → `intro_pricing` field
+- RC MCP: Product details include `introPrice` with `price`, `duration`, `periods`
+
+**Base Plans Alignment:**
+
+Each Play Console subscription can have multiple base plans (e.g., monthly, annual).
+
+- [ ] Each base plan exists as separate RC product
+- [ ] Base plan IDs in code match Play Console exactly
+- [ ] Prepaid vs auto-renewing handled correctly
+
+**Grace Period & Account Hold:**
+
+- [ ] Grace period setting noted (Monetize → Subscriptions → [Product] → Base plan → Settings)
+- [ ] Account hold setting noted (pauses subscription on payment failure)
+- [ ] App handles `BILLING_ISSUE` / `ON_HOLD` states appropriately
+
+**Play Console Options:**
+- Grace period: 3, 7, 14, or 30 days
+- Account hold: Up to 30 days (user keeps access but billing paused)
+
+**Code check:**
+```typescript
+Grep({ pattern: "billingIssue|BILLING_ISSUE|ON_HOLD|grace|accountHold", type: "ts" });
+```
+
+**Common Offer Mismatches:**
+- Trial configured in Play Console but RC not refreshed (stale data)
+- Trial removed from Play Console but still displayed in app
+- Different trial lengths (3 days vs 7 days)
+- Free trial vs discounted intro offer confusion
+- Prepaid plan treated as auto-renewing
+- Grace period handling missing in app
+
+**Report format:**
+```
+🔗 REVENUECAT CROSS-CHECK
+------------------------------------------
+RC Project: {project_name}
+Android App: {app_name} ({package_name})
+
+Products:
+  Play Console  ↔  RC
+  ✓ com.myapp.premium_monthly - Matched
+  ✓ com.myapp.premium_yearly - Matched
+
+Introductory Offers:
+  Product                      Play Offer            RC Offer             Status
+  com.myapp.premium_monthly    7-day free trial      7-day free trial     ✓ Matched
+  com.myapp.premium_yearly     3mo @ $1.99/mo        None                 ✗ MISMATCH
+                               (discounted recurring) (not showing)        (BLOCKING)
+
+Base Plans:
+  ✓ com.myapp.premium_monthly:monthly-autorenew
+  ✓ com.myapp.premium_yearly:yearly-autorenew
+  ⚠️  com.myapp.premium_yearly:yearly-prepaid - Not in RC (OK if not used)
+
+Grace Period / Account Hold:
+  ✓ Grace period: 7 days
+  ✓ Account hold: Enabled (30 days)
+  ⚠️  App code doesn't handle ON_HOLD state
+```
+
 **If RevenueCat MCP not available:**
 Navigate to RevenueCat dashboard via browser and verify:
 - [ ] Android app exists with correct package name
 - [ ] Products listed with matching IDs
 - [ ] Offerings configured
+- [ ] Intro pricing/offers match Play Console
+- [ ] Each base plan has corresponding RC product
 
 ### 12. Testing Track Setup
 
@@ -342,6 +437,35 @@ For your first Android release:
    - Updates to existing apps: 1-3 days typical
 ```
 
+## Common RC/Play Console Mismatches
+
+**Product Issues:**
+- Product ID typo (e.g., `myapp_monthly` vs `myapp_premium_monthly`)
+- Product exists in RC but not created/active in Play Console
+- Base plan ID not included in product reference
+- Offering references products from wrong app (iOS vs Android)
+
+**Offer & Pricing Issues:**
+- Free trial duration mismatch (3 days vs 7 days)
+- Trial added/removed in Play Console but RC cache is stale
+- Discounted intro price doesn't match RC display
+- Prepaid plan confused with auto-renewing
+- Offer eligibility mismatch (new users only vs all users)
+
+**Base Plan Issues:**
+- Multiple base plans but only one in RC
+- Prepaid base plan not handled in app code
+- Base plan ID format wrong (`product:baseplan` format)
+
+**Billing State Issues:**
+- Grace period not handled - user loses access immediately
+- Account hold state not handled - confuses users
+- Resubscribe flow not implemented
+
+**Other Issues:**
+- Price displayed doesn't match actual Play Console price (stale cache)
+- Test products mixed with production products
+
 ## URL Validation
 
 Test that all configured URLs are reachable:
@@ -370,12 +494,20 @@ Grep({ pattern: "privacy|privacyPolicy|privacy-policy", type: "ts" });
 
 // Check for billing client
 Grep({ pattern: "BillingClient|useIAP|react-native-iap|revenuecat", type: "ts" });
+
+// Check for billing state handling (grace period, account hold)
+Grep({ pattern: "billingIssue|BILLING_ISSUE|ON_HOLD|GRACE_PERIOD|accountHold", type: "ts" });
+
+// Check for intro offer display
+Grep({ pattern: "introPrice|introductory|freeTrialPeriod|trialDuration", type: "ts" });
 ```
 
 **Required in Code:**
 - [ ] Privacy policy accessible from within app
 - [ ] If IAP: Billing library properly integrated
 - [ ] If subscriptions: Subscription terms displayed before purchase
+- [ ] If offers: Intro pricing/trial displayed correctly before purchase
+- [ ] Billing issue states handled gracefully (grace period, account hold)
 
 ## Output Format
 

@@ -1,17 +1,30 @@
-# Fastlane Screenshot Automation
+---
+name: automating-screenshots
+description: Fastlane snapshot and screengrab for automated App Store and Play Store screenshots. Use when setting up screenshot automation, configuring device sizes, or generating localised screenshots.
+---
 
-This skill provides expert knowledge on using Fastlane for automated screenshot generation and app store deployment for iOS and Android apps.
+# Fastlane Screenshot Automation Reference
 
-## When to Use
+## Plugin Tools
 
-- Setting up Fastlane for screenshot automation
-- Configuring `fastlane snapshot` for iOS simulators
-- Configuring `fastlane screengrab` for Android emulators
-- Managing device/simulator configurations for different screen sizes
-- Generating localised screenshots
-- Automating app store submissions
+Before setting up screenshot automation, check your environment:
 
-## Fastlane Overview
+```bash
+# List available simulators/emulators and check fastlane
+cd /path/to/expo-toolkit && npm run list-devices
+
+# Or with flags
+node tools/list-devices.js --ios          # iOS only
+node tools/list-devices.js --android      # Android only
+node tools/list-devices.js --json         # JSON output
+```
+
+This shows:
+- Available iOS simulators with App Store screenshot sizes highlighted
+- Available Android emulators
+- Fastlane installation status
+
+## Tools Overview
 
 Fastlane is a suite of tools for automating mobile app development workflows:
 
@@ -643,9 +656,8 @@ val grantPermissionRule: GrantPermissionRule =
 - Use `skip_build` if already built
 
 **Memory issues:**
-```bash
-# Limit concurrent simulators
-# In Snapfile
+```ruby
+# Limit concurrent simulators in Snapfile
 number_of_retries(3)
 concurrent_simulators(false)
 ```
@@ -674,6 +686,25 @@ concurrent_simulators(false)
 3. **Target specific devices** - When debugging
 4. **CI integration** - Automate in pipeline
 
+## Integration with EAS/Expo
+
+For Expo projects:
+
+1. Run `npx expo prebuild` to generate native projects
+2. Configure Fastlane in `ios/` and `android/` directories
+3. Run screenshot automation as normal
+4. Native projects are regenerated on prebuild, so:
+   - Keep Fastfile in project root, copy on prebuild
+   - Or add to `.gitignore` and regenerate as needed
+
+```bash
+# In package.json scripts
+{
+  "screenshots:ios": "cd ios && fastlane snapshot",
+  "screenshots:android": "cd android && fastlane screengrab"
+}
+```
+
 ## Quick Reference
 
 ```bash
@@ -696,23 +727,4 @@ fastlane snapshot --devices "iPhone 15 Pro Max"
 fastlane snapshot --languages "en-GB,de-DE"
 fastlane snapshot --skip_build
 fastlane screengrab --locales "en-US"
-```
-
-## Integration with EAS/Expo
-
-For Expo projects:
-
-1. Run `npx expo prebuild` to generate native projects
-2. Configure Fastlane in `ios/` and `android/` directories
-3. Run screenshot automation as normal
-4. Native projects are regenerated on prebuild, so:
-   - Keep Fastfile in project root, copy on prebuild
-   - Or add to `.gitignore` and regenerate as needed
-
-```bash
-# In package.json scripts
-{
-  "screenshots:ios": "cd ios && fastlane snapshot",
-  "screenshots:android": "cd android && fastlane screengrab"
-}
 ```

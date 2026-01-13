@@ -4,8 +4,8 @@ description: Interactive build preparation - validates config, credentials, and 
 argument-hint: "[dev|preview|production] [--ios|--android|--all]"
 model: sonnet
 skills:
-  - expo-eas
-  - expo-config
+  - building-with-eas
+  - configuring-expo
 ---
 
 # EAS Build Preparation
@@ -190,29 +190,159 @@ ls ios/Podfile.lock 2>/dev/null && echo "Pods configured" || echo "No iOS native
 ls android/build.gradle 2>/dev/null && echo "Android configured" || echo "No Android native project"
 ```
 
-### 5. Version Check
+### 5. Version Check (CRITICAL for Production)
 
-**Check version numbers:**
+For production builds, you MUST verify the version has been bumped if the current version is already released.
+
+**Step 1: Run version check tool**
+
+```bash
+# From expo-toolkit plugin directory
+node tools/check-version.js /path/to/user/project
+```
+
+This checks:
+- Current version in app.config.js
+- Recent EAS build history for submitted versions
+- autoIncrement settings
+
+**Step 2: Determine verification method**
+
+Ask the user how to verify currently live versions:
 
 ```typescript
-// Read app config and eas.json
-Read({ file_path: "app.config.js" });
+AskUserQuestion({
+  questions: [{
+    question: "How should I verify the currently released versions?",
+    header: "Version Check",
+    multiSelect: false,
+    options: [
+      {
+        label: "Check via browser (Recommended)",
+        description: "I'll open App Store Connect / Play Console to verify"
+      },
+      {
+        label: "I'll tell you the versions",
+        description: "Provide the currently live iOS and Android versions"
+      },
+      {
+        label: "Skip - this is the first release",
+        description: "Version 1.0.0 or first submission to stores"
+      },
+      {
+        label: "Skip - autoIncrement handles it",
+        description: "eas.json has autoIncrement enabled for this profile"
+      }
+    ]
+  }]
+});
 ```
 
-**Validate:**
-- [ ] `version` is set in app config
-- [ ] If production: Version incremented from last release
-- [ ] If using `autoIncrement`: Enabled in production profile
+**Step 3a: Browser verification (if selected)**
 
-**For production builds, warn about version:**
-```
-⚠️  VERSION CHECK
-Current version: 1.0.0
-Last released: 1.0.0 (if known)
+Use Claude in Chrome or Playwright to check:
 
-If this is an update, ensure version is incremented.
-Using autoIncrement in eas.json handles build numbers automatically.
+**For iOS - App Store Connect:**
+1. Navigate to https://appstoreconnect.apple.com
+2. Go to Apps → [App Name] → App Store
+3. Find "iOS App" section showing current/pending version
+4. Record the version number
+
+**For Android - Play Console:**
+1. Navigate to https://play.google.com/console
+2. Go to [App] → Release → Production
+3. Find "Latest release" showing current version
+4. Record the version number
+
+**Step 3b: User provides versions (if selected)**
+
+```typescript
+AskUserQuestion({
+  questions: [
+    {
+      question: "What version is currently LIVE on iOS App Store? (e.g., 1.2.0, or 'none' if not released)",
+      header: "iOS Version",
+      multiSelect: false,
+      options: [
+        { label: "Not released yet", description: "First iOS submission" },
+        { label: "Same as current", description: "Need to bump before building" },
+        { label: "Older version", description: "Current version is already bumped" }
+      ]
+    },
+    {
+      question: "What version is currently LIVE on Google Play? (e.g., 1.2.0, or 'none' if not released)",
+      header: "Android Version",
+      multiSelect: false,
+      options: [
+        { label: "Not released yet", description: "First Android submission" },
+        { label: "Same as current", description: "Need to bump before building" },
+        { label: "Older version", description: "Current version is already bumped" }
+      ]
+    }
+  ]
+});
 ```
+
+**Step 4: Version comparison and decision**
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ VERSION CHECK RESULTS                                        │
+├─────────────────────────────────────────────────────────────┤
+│ Current app version: 1.2.0                                  │
+│                                                             │
+│ iOS:                                                        │
+│   Live version: 1.2.0                                       │
+│   Status: ❌ SAME - Must bump version before building       │
+│   autoIncrement: ✓ Enabled (will increment buildNumber)    │
+│   Result: ✓ OK to build (autoIncrement handles it)         │
+│                                                             │
+│ Android:                                                    │
+│   Live version: 1.1.0                                       │
+│   Status: ✓ Current version (1.2.0) is newer               │
+│   Result: ✓ OK to build                                    │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Decision matrix:**
+
+| Scenario | autoIncrement | Action |
+|----------|---------------|--------|
+| First release (1.0.0) | Any | ✓ Proceed |
+| Current > Live | Any | ✓ Proceed |
+| Current = Live | Enabled | ✓ Proceed (build number auto-bumped) |
+| Current = Live | Disabled | ❌ STOP - must bump version |
+| Current < Live | Any | ❌ STOP - version went backwards? |
+
+**If version bump required:**
+
+```
+🚫 VERSION BUMP REQUIRED
+──────────────────────────────────────────────────────────────
+Cannot build: Version 1.2.0 is already released on iOS.
+
+To fix, update version in app.config.js:
+
+  export default {
+    version: "1.2.1",  // or "1.3.0" for feature release
+    // ...
+  };
+
+Alternatively, enable autoIncrement in eas.json:
+
+  {
+    "build": {
+      "production": {
+        "autoIncrement": true  // Bumps buildNumber/versionCode automatically
+      }
+    }
+  }
+
+After fixing, run this command again.
+──────────────────────────────────────────────────────────────
+```
+
+**Version check must PASS before continuing to submission checks.**
 
 ### 6. Submission Readiness (if auto-submit)
 

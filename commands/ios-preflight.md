@@ -4,8 +4,8 @@ description: Pre-submission checklist for iOS App Store Connect - catches common
 argument-hint: "[app_id or app_store_connect_url]"
 model: haiku
 skills:
-  - ios-submission
-  - revenuecat
+  - submitting-ios
+  - integrating-revenuecat
 ---
 
 # iOS App Store Connect Pre-flight Check
@@ -44,15 +44,15 @@ AskUserQuestion({
       options: [
         {
           label: "RevenueCat Paywalls",
-          description: "Using RC's built-in paywall UI configured in dashboard",
+          description: "RC's built-in paywall UI (Freemium only)",
         },
         {
           label: "Custom Implementation",
-          description: "Custom paywall UI with RevenueCat SDK for purchases",
+          description: "Custom paywall UI with RC SDK (Freemium only)",
         },
         {
           label: "No Paywall",
-          description: "No subscription/purchase UI (free app or paid upfront)",
+          description: "No subscription UI (select if Free or Paid Upfront)",
         },
       ],
       multiSelect: false,
@@ -250,6 +250,86 @@ const entitlements = mcp__revenuecat__mcp_RC_list_entitlements({ project_id: "pr
    - [ ] Entitlements have products attached
    - [ ] All subscription products grant an entitlement
 
+5. **Introductory Offers Consistency (CRITICAL)**
+
+   ASC supports three intro offer types - verify ALL match RC:
+
+   | Offer Type | ASC Config | RC Field |
+   |------------|------------|----------|
+   | Free Trial | "Pay nothing" for X days/weeks/months | `introPrice.price = 0` |
+   | Pay As You Go | Discounted price for X periods | `introPrice` with reduced price |
+   | Pay Up Front | Single discounted payment | `introPrice` with duration |
+
+   **Checklist:**
+   - [ ] If ASC has ANY intro offer → RC product shows matching `introPrice`
+   - [ ] Offer type matches (free vs discounted)
+   - [ ] Duration matches exactly (e.g., 7 days, 3 months)
+   - [ ] Discounted price matches (if pay-as-you-go or pay-up-front)
+   - [ ] Number of periods matches (e.g., "3 months at $4.99/mo")
+
+   **How to check:**
+   - ASC: Subscriptions → [Product] → Subscription Prices → Introductory Offers
+   - RC: Products → [Product] → `intro_pricing` field
+   - RC MCP: Product details include `introPrice` with `price`, `duration`, `periods`
+
+6. **Promotional Offers (iOS-specific)**
+
+   Promotional offers are discounts for existing/lapsed subscribers. Requires server-side signature.
+
+   **Checklist:**
+   - [ ] If using promo offers: RC has App Store Connect API key configured
+   - [ ] Promo offer IDs in ASC match what code references
+   - [ ] Signature generation is implemented (server-side or RC)
+
+   **How to check:**
+   - ASC: Subscriptions → [Product] → Promotional Offers
+   - RC: Project Settings → App Store Connect API (for signature generation)
+   - Code: Search for `promotionalOffer` or `getPromotionalOffer`
+
+   ```typescript
+   Grep({ pattern: "promotionalOffer|getPromotionalOffer|promoOffer", type: "ts" });
+   ```
+
+   **If promo offers found in code but RC not configured:**
+   ```
+   ⚠️  PROMOTIONAL OFFER CONFIGURATION NEEDED
+   Promo offers require App Store Connect API key in RevenueCat.
+   Without this, promotional offer purchases will fail.
+   ```
+
+7. **Subscription Group Alignment**
+
+   Products in the same ASC subscription group should be in the same RC offering.
+
+   **Checklist:**
+   - [ ] ASC subscription group products are in same RC offering
+   - [ ] Upgrade/downgrade paths make sense (higher tier = more expensive)
+   - [ ] No cross-group products in same offering (causes issues)
+
+   **Why it matters:**
+   - Users can only have ONE active subscription per group
+   - Upgrades/downgrades are immediate within group
+   - Cross-group = user charged for both simultaneously
+
+8. **Grace Period Configuration**
+
+   Grace period = days after failed payment before access is revoked.
+
+   **Checklist:**
+   - [ ] ASC grace period setting noted (Subscriptions → Billing Grace Period)
+   - [ ] App handles `BILLING_ISSUE` state appropriately
+   - [ ] Entitlement check accounts for grace period
+
+   **ASC Options:**
+   - 6 days (default for most)
+   - 16 days (annual subscriptions)
+   - 28 days (if enabled)
+
+   **Code check:**
+   ```typescript
+   Grep({ pattern: "billingIssue|BILLING_ISSUE|grace", type: "ts" });
+   ```
+
 ### RevenueCat Report Section
 
 Add to output:
@@ -272,9 +352,30 @@ Offerings:
 
 Entitlements:
   ✓ "Premium" linked to 2 products
+
+Introductory Offers:
+  Product                      ASC Offer              RC Offer             Status
+  com.myapp.premium_monthly    7-day free trial       7-day free trial     ✓ Matched
+  com.myapp.premium_yearly     3mo @ $2.99/mo         None                 ✗ MISMATCH
+  com.myapp.premium_yearly     (pay-as-you-go)        (not showing)        (BLOCKING)
+
+Promotional Offers:
+  ✓ ASC API key configured in RevenueCat
+  ✓ Promo offer "winback_50" found in ASC
+  ⚠️  Code references "summer_sale" - not found in ASC
+
+Subscription Groups:
+  Group "Premium Access":
+    ✓ com.myapp.premium_monthly → RC offering "default"
+    ✓ com.myapp.premium_yearly → RC offering "default"
+    ✓ All products in same offering
+
+Grace Period:
+  ✓ ASC: 16 days (annual subscriptions)
+  ✓ App handles billing issue state
 ```
 
-### 5. Paywall Implementation Check
+### 6. Paywall Implementation Check
 
 Determine which paywall approach is used and validate accordingly:
 
@@ -364,12 +465,32 @@ Product ID Cross-Check:
 
 ### Common RC/ASC Mismatches
 
+**Product Issues:**
 - Product ID typo (e.g., `myapp_monthly` vs `myapp_premium_monthly`)
 - Product exists in RC but not created/approved in ASC
 - Offering references products from wrong app (Android vs iOS)
 - Test store products mixed with production products
-- Paywall shows trial but no trial configured in App Store Connect
+
+**Introductory Offer Issues:**
+- Free trial duration mismatch (3 days vs 7 days)
+- Trial added/removed in ASC but RC cache is stale
+- Pay-as-you-go offer not reflected in RC
+- Discounted intro price doesn't match RC display
+- Paywall shows trial but no trial configured in ASC
+
+**Promotional Offer Issues:**
+- Promo offers in code but ASC API key not in RC
+- Promo offer ID typo (offers are ID-specific)
+- Offer expired in ASC but still referenced in code
+
+**Subscription Group Issues:**
+- Products from different ASC groups in same RC offering
+- Upgrade path products not in same offering
+- Cross-group purchase causing double billing
+
+**Other Issues:**
 - Price displayed doesn't match actual ASC price (stale cache)
+- Grace period handling missing in app code
 
 ### RevenueCat Browser Fallback
 
@@ -400,8 +521,25 @@ If RevenueCat MCP is NOT available, use Chrome browser automation instead:
    b. Navigate to Products page - screenshot and extract product IDs
    c. Navigate to Entitlements page - verify products attached
    d. Navigate to Offerings page - verify current offering set
+   e. Check each product for intro pricing configuration
 
-4. **Cross-Reference with ASC**
+4. **Introductory Offers Cross-Reference**
+   - In RC Products page, check `introPrice` for each product
+   - In ASC Subscriptions → [Product] → Introductory Offers
+   - Verify offer type matches (free trial / pay-as-you-go / pay-up-front)
+   - Verify duration and pricing match exactly
+
+5. **Promotional Offers Check**
+   - In RC Project Settings, check for App Store Connect API key
+   - In ASC Subscriptions → [Product] → Promotional Offers
+   - Note any promo offer IDs for code cross-reference
+
+6. **Subscription Groups Check**
+   - In ASC, note which products are in each subscription group
+   - In RC, verify those products are in the same offering
+   - Flag any cross-group products in same offering
+
+7. **Cross-Reference with ASC**
    Compare product IDs found in RC browser with those in App Store Connect:
    - Extract `store_identifier` values from RC products page
    - Match against subscription product IDs in ASC
@@ -424,6 +562,21 @@ Offerings:
 
 Entitlements:
   ✓ "Premium" configured
+
+Introductory Offers:
+  Product                      ASC Offer           RC Shows            Status
+  com.myapp.premium_monthly    7-day free trial    7-day free trial    ✓ Matched
+  com.myapp.premium_yearly     3mo @ $2.99         3mo @ $2.99         ✓ Matched
+
+Promotional Offers:
+  ⚠️  ASC API key not found in RC Project Settings
+  ASC promo offers: "winback_50", "holiday_25"
+  → These will fail without API key configured
+
+Subscription Groups:
+  Group "Premium Access":
+    com.myapp.premium_monthly → RC "default" ✓
+    com.myapp.premium_yearly → RC "default" ✓
 ```
 
 ## Checklist Workflow
@@ -725,6 +878,93 @@ Date: {date}
 RECOMMENDATION: [Ready to submit / Fix X issues first]
 ============================================
 ```
+
+## Fix Interaction Preference
+
+After presenting the checklist, if there are blocking issues or warnings, ask the user how they'd like to handle fixes:
+
+```typescript
+AskUserQuestion({
+  questions: [
+    {
+      question: "How would you like to fix the issues found?",
+      header: "Fix Method",
+      options: [
+        {
+          label: "I'll handle it",
+          description: "Fix manually in ASC, or use Helm/Fastlane/other tools",
+        },
+        {
+          label: "Claude in Chrome",
+          description: "Guide me through fixes using browser automation (slower, collaborative)",
+        },
+        {
+          label: "App Store Connect MCP",
+          description: "Use the ASC API directly (requires MCP install & config)",
+        },
+      ],
+      multiSelect: false,
+    },
+  ],
+});
+```
+
+### Based on User Selection
+
+**I'll handle it:**
+- Provide a detailed list of steps for each fix
+- Include navigation paths in App Store Connect
+- Format data for easy copy/paste into Helm or Fastlane if applicable:
+
+```yaml
+# For Helm or Fastlane Deliver
+description:
+  en-GB: |
+    Your updated description here...
+
+whats_new:
+  en-GB: |
+    - Bug fixes and performance improvements
+
+keywords:
+  en-GB: keyword1, keyword2, keyword3
+```
+
+**Claude in Chrome:**
+- Continue using browser automation
+- Navigate to each section that needs fixes
+- Walk through changes step by step with user confirmation
+- Take screenshots to verify changes
+
+**App Store Connect MCP:**
+- Check if `appstore-connect-mcp` is installed and configured
+- If not available, display:
+
+```
+📦 APP STORE CONNECT MCP NOT CONFIGURED
+
+To use the ASC API for faster, direct updates:
+
+1. Install the MCP:
+   /plugin marketplace add withqwerty
+   /plugin install appstore-connect-mcp
+
+2. Configure credentials:
+   - Get API key from App Store Connect → Users and Access → Integrations
+   - Set environment variables:
+     ASC_KEY_ID="your_key_id"
+     ASC_ISSUER_ID="your_issuer_id"
+     ASC_PRIVATE_KEY_PATH="/path/to/AuthKey.p8"
+
+3. Restart Claude Code to load the MCP
+
+Would you like to proceed with Claude in Chrome instead?
+```
+
+- If available, use MCP tools for metadata updates:
+  - `asc/metadata_update_version` for description, whatsNew
+  - `asc/metadata_update_app_info` for name, subtitle
+  - Browser automation for screenshot uploads (not supported via API)
 
 ## Common Rejection Reasons to Check
 

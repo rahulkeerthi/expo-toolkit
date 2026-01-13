@@ -26,6 +26,47 @@ When the user explicitly asks for help with:
 - Purchase flow troubleshooting
 - Cross-platform IAP considerations
 
+## Pre-Flight: Check Context7 Availability
+
+**IMPORTANT:** Before starting your research, verify Context7 MCP is available by attempting a simple resolve call:
+
+```
+mcp__plugin_compound-engineering_context7__resolve-library-id({
+  query: "revenuecat documentation",
+  libraryName: "revenuecat"
+})
+```
+
+### If Context7 is NOT available (tool call fails or MCP not found):
+
+Report back to the parent agent with this message:
+
+> **Context7 MCP Not Configured**
+>
+> The Context7 MCP is required for up-to-date RevenueCat documentation but isn't installed or enabled.
+>
+> To install Context7, add to your Claude Code MCP settings:
+> ```json
+> {
+>   "mcpServers": {
+>     "context7": {
+>       "command": "npx",
+>       "args": ["-y", "@upstash/context7-mcp"]
+>     }
+>   }
+> }
+> ```
+>
+> After adding, restart Claude Code to enable.
+>
+> **Falling back to WebFetch for documentation lookup.**
+
+Then proceed with your research using WebFetch as the primary documentation source (see Fallback section below).
+
+### If Context7 IS available:
+
+Continue with the normal research workflow.
+
 ## Your Workflow
 
 ### 1. Identify the Question
@@ -93,3 +134,30 @@ Provide:
 2. **Code Example** - If applicable, show SDK usage
 3. **Dashboard Steps** - If configuration is needed
 4. **Source** - Link to RevenueCat documentation
+
+## Fallback: WebFetch Documentation Lookup
+
+If Context7 is unavailable, use WebFetch to query RevenueCat documentation directly:
+
+### Key Documentation URLs
+
+| Topic | URL |
+|-------|-----|
+| Getting Started | `https://www.revenuecat.com/docs/getting-started` |
+| React Native SDK | `https://www.revenuecat.com/docs/reactnative` |
+| Configuring Products | `https://www.revenuecat.com/docs/entitlements` |
+| Making Purchases | `https://www.revenuecat.com/docs/making-purchases` |
+| Subscription Status | `https://www.revenuecat.com/docs/customer-info` |
+| Paywalls | `https://www.revenuecat.com/docs/paywalls` |
+| Testing | `https://www.revenuecat.com/docs/sandbox-and-testflight-testing` |
+
+### WebFetch Usage
+
+```
+WebFetch({
+  url: "https://www.revenuecat.com/docs/reactnative",
+  prompt: "Extract the SDK initialization steps for React Native"
+})
+```
+
+Note: WebFetch is less comprehensive than Context7 but can still provide useful documentation for most common RevenueCat topics.

@@ -1,19 +1,30 @@
-# EAS Build & Submit
+---
+name: building-with-eas
+description: EAS Build and Submit configuration, credentials management, and troubleshooting. Use when configuring eas.json profiles, managing iOS/Android credentials, or debugging build failures.
+---
 
-This skill provides expert knowledge on Expo Application Services (EAS) for building, submitting, and managing React Native Expo apps.
+# EAS Build & Submit Reference
 
-## When to Use
+## Plugin Tools
 
-- Setting up EAS for a new project (`eas init`, `eas.json` configuration)
-- Configuring build profiles (development, preview, production)
-- Managing credentials (iOS certificates, Android keystores, push notifications)
-- Understanding `--submit` behaviour differences between iOS and Android
-- Troubleshooting EAS build or submit issues
-- Configuring environment-specific bundle IDs for development builds
+Before production builds, verify your version hasn't already been released:
 
-## Quick Reference
+```bash
+# Check version against EAS build history and store releases
+cd /path/to/expo-toolkit && npm run check-version -- /path/to/your/app
 
-### Essential Commands
+# Or directly
+node tools/check-version.js /path/to/your/app
+node tools/check-version.js /path/to/your/app --json
+```
+
+This checks:
+- Current version in app.config.js
+- Recent EAS builds and their submission status
+- autoIncrement settings in eas.json
+- Provides guidance if version bump is needed
+
+## Essential Commands
 
 ```bash
 # Initialize EAS in project
@@ -472,9 +483,3 @@ eas device:list
 eas update --branch [branch] --message "Update message"
 eas update:list
 ```
-
-## Further Resources
-
-- Use Context7 to query latest EAS documentation
-- Run `eas [command] --help` for detailed command options
-- Check EAS dashboard for build logs and status
